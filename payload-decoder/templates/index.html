@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#080d12">
+    <title>Payload Analyzer — Security Workbench</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="shell">
+    <aside class="rail" aria-label="Nawigacja">
+        <a class="brand-mark" href="#top" aria-label="Payload Analyzer — start"><span>⌘</span></a>
+        <div class="rail-line"></div>
+        <a class="rail-item active" href="#analyzer" aria-label="Analizator" title="Analizator"><span>⌕</span></a>
+        <a class="rail-item" href="#results" aria-label="Wyniki" title="Wyniki"><span>◫</span></a>
+        <div class="rail-bottom"><span class="online-dot"></span></div>
+    </aside>
+
+    <main class="main" id="top">
+        <nav class="topbar">
+            <div class="breadcrumb"><span>SECURITY TOOLS</span><i>/</i><strong>PAYLOAD ANALYZER</strong></div>
+            <div class="topbar-meta"><span class="status-pill"><span class="online-dot"></span> SYSTEM ONLINE</span><span class="version">v1.0</span></div>
+        </nav>
+
+        <div class="content">
+            <header class="hero">
+                <div class="hero-copy">
+                    <div class="eyebrow"><span class="eyebrow-line"></span> ANALYSIS WORKBENCH <span class="eyebrow-index">01 — 03</span></div>
+                    <h1>Payload<span> Analyzer</span></h1>
+                    <p>Rozkoduj ukryte warstwy. Wykryj podejrzane wzorce.</p>
+                </div>
+                <div class="hero-orbit" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit-core"><svg class="cyber-skull intro-skull" viewBox="0 0 100 100" role="img" aria-label="Cyber security skull"><path class="skull-outline" d="M50 9c-22 0-37 16-37 37 0 14 7 24 17 31v10h40V77c10-7 17-17 17-31C87 25 72 9 50 9Z"/><path class="skull-jaw" d="M34 76v11h10V76m12 0v11h10V76"/><path class="skull-eye" d="m24 48 17-7-3 18H27Zm52 0-17-7 3 18h11Z"/><path class="skull-nose" d="m50 51-5 12h10Z"/><path class="skull-circuit" d="M50 10V3m-7 10-7-7m21 7 7-7M13 43H4m83 0h9"/><circle class="skull-node" cx="4" cy="43" r="2"/><circle class="skull-node" cx="96" cy="43" r="2"/></svg></div><span class="orbit-label">INSPECT<br>DECODE<br>DETECT</span></div>
+            </header>
+
+            <section class="workspace" id="analyzer">
+                <div class="section-heading"><div><span class="step-number">01</span><h2>Źródło danych</h2></div><span class="section-note">PAYLOAD / REQUEST LOG</span></div>
+                <div class="input-panel">
+                    <div class="editor-top"><div class="editor-dots"><b></b><b></b><b></b></div><span>INPUT_STREAM <i>•</i> TEXT</span><span class="editor-hint">CTRL + ENTER TO ANALYZE</span></div>
+                    <textarea id="payload" spellcheck="false" aria-label="Payload lub log do analizy" placeholder="Wklej payload albo cały log Cloudflare…\n\nObsługiwane kodowania: URL, Base64, Hex, Unicode, HTML Entity"></textarea>
+                    <div class="editor-footer"><span><span class="cursor-dot"></span> READY FOR INPUT</span><span id="char-count">0 CHARACTERS</span></div>
+                </div>
+                <div class="action-row"><p>Dane są analizowane lokalnie przez ten serwer.</p><button id="analyze-button" onclick="decodePayload()"><span class="button-icon">⌕</span><span class="button-text">ANALYZE PAYLOAD</span><span class="button-arrow">↗</span></button></div>
+            </section>
+
+            <section id="results" aria-live="polite" aria-label="Wyniki analizy"></section>
+            <footer class="page-footer"><span>PAYLOAD ANALYZER <i>·</i> SECURITY WORKBENCH</span><span>DECODE <b>→</b> INSPECT <b>→</b> UNDERSTAND</span></footer>
+        </div>
+    </main>
+</div>
+<div id="screen-animation" class="screen-animation" aria-hidden="true"></div>
+
+<script>
+function escapeHtml(value) {
+    return String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;");
+}
+
+const payloadInput = document.getElementById("payload");
+const analyzeButton = document.getElementById("analyze-button");
+const screenAnimation = document.getElementById("screen-animation");
+screenAnimation.innerHTML = `<div class="screen-fx"></div><div class="screen-skull-frame">${skullMarkup("screen-skull")}</div><div class="screen-caption"><span>SECURITY WORKBENCH</span><strong>PAYLOAD DECODE</strong><small>INITIALIZING SECURE ANALYSIS</small></div><div class="screen-progress"><i></i></div>`;
+screenAnimation.classList.add("is-intro");
+screenAnimation.addEventListener("animationend", event => {
+    if (event.target === screenAnimation && screenAnimation.classList.contains("is-intro")) screenAnimation.classList.remove("is-intro");
+});
+
+function showScreenAnimation() {
+    screenAnimation.classList.remove("is-intro");
+    screenAnimation.classList.add("is-active");
+}
+
+function hideScreenAnimation() {
+    screenAnimation.classList.remove("is-active");
+}
+
+payloadInput.addEventListener("input", () => {
+    document.getElementById("char-count").textContent = `${payloadInput.value.length.toLocaleString("pl-PL")} CHARACTERS`;
+});
+payloadInput.addEventListener("keydown", event => {
+    if ((event.ctrlKey || event.metaKey) && event.key === "Enter") decodePayload();
+});
+
+async function decodePayload() {
+    const payload = payloadInput.value;
+    const container = document.getElementById("results");
+    if (!payload.trim()) {
+        payloadInput.focus();
+        container.innerHTML = '<div class="notice error-notice">Wklej payload lub log, aby rozpocząć analizę.</div>';
+        return;
+    }
+    analyzeButton.disabled = true;
+    analyzeButton.classList.add("is-analyzing");
+    analyzeButton.querySelector(".button-text").textContent = "ANALYZING…";
+    const animationStartedAt = performance.now();
+    showScreenAnimation();
+    container.innerHTML = `<div class="loading-card"><div class="scan-skull-wrap">${skullMarkup("scan-skull")}</div><div><strong>PAYLOAD DECODE IN PROGRESS</strong><span>Skanowanie, dekodowanie warstw i dopasowywanie wzorców…</span><div class="decode-progress"><i></i></div></div></div>`;
+    container.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    try {
+        const response = await fetch("/decode", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ payload }) });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Nie udało się przeanalizować danych.");
+        await waitForAnimation(animationStartedAt);
+        renderResults(data.results || []);
+    } catch (error) {
+        await waitForAnimation(animationStartedAt);
+        container.innerHTML = `<div class="notice error-notice"><strong>ANALYSIS FAILED</strong><span>${escapeHtml(error.message || "Wystąpił błąd połączenia.")}</span></div>`;
+    } finally {
+        hideScreenAnimation();
+        analyzeButton.disabled = false;
+        analyzeButton.classList.remove("is-analyzing");
+        analyzeButton.querySelector(".button-text").textContent = "ANALYZE PAYLOAD";
+    }
+}
+
+async function waitForAnimation(startedAt) {
+    const remaining = 2000 - (performance.now() - startedAt);
+    if (remaining > 0) await new Promise(resolve => setTimeout(resolve, remaining));
+}
+
+function skullMarkup(className) {
+    return `<svg class="cyber-skull ${className}" viewBox="0 0 100 100" aria-hidden="true"><path class="skull-outline" d="M50 9c-22 0-37 16-37 37 0 14 7 24 17 31v10h40V77c10-7 17-17 17-31C87 25 72 9 50 9Z"/><path class="skull-jaw" d="M34 76v11h10V76m12 0v11h10V76"/><path class="skull-eye" d="m24 48 17-7-3 18H27Zm52 0-17-7 3 18h11Z"/><path class="skull-nose" d="m50 51-5 12h10Z"/><path class="skull-circuit" d="M50 10V3m-7 10-7-7m21 7 7-7M13 43H4m83 0h9"/><circle class="skull-node" cx="4" cy="43" r="2"/><circle class="skull-node" cx="96" cy="43" r="2"/></svg>`;
+}
+
+function renderResults(results) {
+    const container = document.getElementById("results");
+    // Pokazuj trafienia oraz kandydatów, których treść faktycznie zmieniła się po dekodowaniu.
+    results = results.filter(result => (result.findings && result.findings.length > 0) || (result.layers && result.layers.length > 1));
+    if (!results.length) {
+        container.innerHTML = '<div class="empty-state"><span class="empty-state-mark">✓</span><span>Analiza zakończona</span><small>Brak dopasowań w podanym logu.</small></div>';
+        return;
+    }
+    const findingCount = results.reduce((total, result) => total + result.findings.length, 0);
+    const layersCount = results.reduce((total, result) => total + result.layers.length, 0);
+    const severityWeight = result => result.findings.reduce((weight, finding) => Math.max(weight, finding.severity === "high" ? 3 : finding.severity === "medium" ? 2 : 1), 0);
+    const primary = [...results].sort((a, b) => severityWeight(b) - severityWeight(a) || b.layers.length - a.layers.length)[0];
+    const primaryIndex = results.indexOf(primary) + 1;
+    const decodePath = primary.layers.map(layer => escapeHtml(layer.operation)).join('<span class="path-arrow">→</span>');
+    let html = `<section class="primary-result"><div class="primary-topline"><span class="primary-kicker"><i></i> PRIMARY DECODE</span><span class="primary-source">CANDIDATE ${String(primaryIndex).padStart(2, "0")}</span></div><pre>${escapeHtml(primary.final)}</pre><div class="primary-path"><span>DECODE PATH</span><div>${decodePath}</div></div></section>
+        <div class="results-heading"><div><span class="step-number">02</span><h2>Raport z analizy</h2></div><span class="section-note">${new Date().toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" })} LOCAL TIME</span></div>
+        <div class="summary-grid"><div class="summary-card"><span class="summary-label">CANDIDATES</span><strong>${results.length.toString().padStart(2, "0")}</strong><span class="summary-mark">⌕</span></div><div class="summary-card"><span class="summary-label">DECODED LAYERS</span><strong>${layersCount.toString().padStart(2, "0")}</strong><span class="summary-mark">◫</span></div><div class="summary-card ${findingCount ? "has-findings" : "is-clean"}"><span class="summary-label">FINDINGS</span><strong>${findingCount.toString().padStart(2, "0")}</strong><span class="summary-mark">${findingCount ? "!" : "✓"}</span></div></div>`;
+    results.forEach((result, index) => {
+        const highCount = result.findings.filter(item => item.severity === "high").length;
+        const state = highCount ? "critical" : result.findings.length ? "review" : "decoded-state";
+        const stateText = highCount ? "HIGH RISK" : result.findings.length ? "MATCH FOUND" : "DECODED";
+        html += `<article class="result-card" style="--card-index:${Math.min(index, 8)}"><div class="result-header"><div class="candidate-title"><span class="candidate-index">${String(index + 1).padStart(2, "0")}</span><div><span class="summary-label">${result.findings.length ? "MATCHED PAYLOAD" : "DECODED PAYLOAD"}</span><h3>Candidate ${String(index + 1).padStart(2, "0")}</h3></div></div><span class="risk-badge ${state}"><i></i>${stateText}</span></div>
+        ${result === primary ? "" : `<div class="final-block"><div class="block-label"><span>FINAL RESULT</span><span>${result.final.length.toLocaleString("pl-PL")} CHARS</span></div><pre>${escapeHtml(result.final)}</pre></div>`}`;
+        if (result.findings.length) {
+            html += `<div class="findings-block"><div class="block-label"><span>DETECTIONS</span><span>${String(result.findings.length).padStart(2, "0")} FOUND</span></div><div class="finding-list">`;
+            result.findings.forEach(finding => {
+                html += `<div class="finding ${escapeHtml(finding.severity)}"><span class="finding-icon">${finding.severity === "high" ? "!" : finding.severity === "medium" ? "◆" : "i"}</span><strong>${escapeHtml(finding.type)}</strong><span class="finding-name">${escapeHtml(finding.name)}</span><small>LAYER ${finding.layer} <i>·</i> ${escapeHtml(finding.operation)}</small></div>`;
+            });
+            html += `</div></div>`;
+        } else {
+            html += `<div class="clean-message decoded-message"><span>↳</span><div><strong>Payload decoded</strong><small>Wykryto zmianę zawartości po dekodowaniu; brak dopasowań reguł.</small></div></div>`;
+        }
+        html += `<details class="layers-block" open><summary><span class="summary-chevron">⌄</span><span>DECODING CHAIN</span><span class="layer-count">${result.layers.length} ${result.layers.length === 1 ? "LAYER" : "LAYERS"}</span></summary><div class="layer-list">`;
+        result.layers.forEach(layer => {
+            html += `<div class="layer"><div class="layer-title"><span class="layer-number">${String(layer.layer).padStart(2, "0")}</span><strong>${escapeHtml(layer.operation)}</strong>${layer.score !== undefined ? `<span class="layer-score">PRINTABLE ${Math.round(layer.score * 100)}%</span>` : ""}</div><pre>${escapeHtml(layer.value)}</pre></div>`;
+        });
+        html += `</div></details></article>`;
+    });
+    container.innerHTML = html;
+}
+</script>
+</body>
+</html>
